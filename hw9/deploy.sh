@@ -17,12 +17,18 @@ gcloud services enable \
   iamcredentials.googleapis.com pubsub.googleapis.com \
   storage.googleapis.com logging.googleapis.com
 
-gcloud artifacts repositories create hw9 \
-  --repository-format=docker --location="$REGION"
+if ! gcloud artifacts repositories describe hw9 --location="$REGION" >/dev/null 2>&1; then
+  gcloud artifacts repositories create hw9 \
+    --repository-format=docker --location="$REGION"
+fi
 
-gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
-docker build -f hw9/Dockerfile -t "$IMAGE" hw4/service1
-docker push "$IMAGE"
+gcloud services enable cloudbuild.googleapis.com
+
+BUILD_DIR=$(mktemp -d)
+cp hw9/Dockerfile hw4/service1/main.py hw4/service1/requirements.txt "$BUILD_DIR/"
+
+gcloud builds submit "$BUILD_DIR" \
+  --project="$PROJECT" --region="$REGION" --tag="$IMAGE"
 
 NUMBER=$(gcloud projects describe "$PROJECT" --format='value(projectNumber)')
 NODE_SA="$NUMBER-compute@developer.gserviceaccount.com"
